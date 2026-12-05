@@ -18,7 +18,9 @@ from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QFrame, QScrollArea, QGridLayout, QCheckBox, QGroupBox
 )
-from PyQt5.QtGui import QFont, QColor, QPalette, QImage, QPixmap
+from PyQt5.QtGui import QFont, QColor, QPalette, QImage, QPixmap, QIcon
+from pathlib import Path
+from ament_index_python.packages import get_package_share_directory
 
 from std_msgs.msg import String, Float32MultiArray
 from sensor_msgs.msg import Image
@@ -283,6 +285,10 @@ class ArmGUI(Node, QWidget):
     def setup_ui(self):
         """Setup the main UI with cyberpunk theme."""
         self.setWindowTitle("◢ ARM CONTROL INTERFACE ◣")
+        icon_path = Path(get_package_share_directory("gui")) / "resource" / "rsx_logo.png"
+        icon = QIcon(str(icon_path))
+        self.setWindowIcon(icon)
+
         self.setGeometry(100, 100, 1400, 900)
         # Main dark background with neon accents
         self.setStyleSheet(\
@@ -647,7 +653,7 @@ class ArmGUI(Node, QWidget):
                 display.y_label.setVisible(self.y_check.isChecked())
                 display.z_label.setVisible(self.z_check.isChecked())
 
-    def _fmt_joints(self, joints: list) -> str:
+    def _fmt_joints(self, joints: list, is_radians: bool=False) -> str:
         """Format joint angles for display Converts radians to degrees."""
         if not joints:
             return "(no data)"
@@ -655,7 +661,7 @@ class ArmGUI(Node, QWidget):
         for i, j in enumerate(joints, start=1):
             try:
                 jf = float(j)
-                angle_deg = math.degrees(jf)
+                angle_deg = math.degrees(jf) if is_radians else jf # added to fix super high degree angle bug
                 parts.append(
                     f"J{i}={angle_deg:.1f}°" if math.isfinite(jf) else f"J{i}=?")
             except Exception:

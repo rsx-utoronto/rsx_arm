@@ -50,11 +50,9 @@ private:
       js.position[i] = static_cast<double>(msg->data[i]) * 3.14 / 180.0;  // Convert degrees to radians
     }
 
-    // Need to swap joints 5 and 6 and invert 4-6
-    double temp = js.position[5];
-    js.position[5] = js.position[4];
-    js.position[4] = temp;
-    js.position[3] = -js.position[3];
+    // Joint 5 must be inverted to work with the actual arm
+    // Nobody knows why but it works for now
+    js.position[5] = -js.position[5];
 
     // Dummy joint needs an angle, just give it 0 because who cares lol
     js.position[6] = 0.0f;
