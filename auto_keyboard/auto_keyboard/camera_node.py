@@ -34,19 +34,19 @@ class CameraNode(Node):
         # Subscribers
         self.camera_sub = self.create_subscription(
             Image,
-            '/camera/camera/color/image_rect_raw',
+            '/camera/camera/color/image_raw',
             self.image_callback,
             10
         )
         self.depth_sub = self.create_subscription(
             Image,
-            '/camera/camera/depth/image_rect_raw',
+            '/camera/camera/aligned_depth_to_color/image_raw',
             self.update_depth_map,
             10
         )
         self.camera_info_sub = self.create_subscription(
             CameraInfo,
-            '/camera/camera/depth/camera_info',
+            '/camera/camera/color/camera_info',
             self.camera_info_callback,
             10
         )
@@ -94,7 +94,7 @@ class CameraNode(Node):
         # - cv2.aruco.DICT_6X6_250: 6x6 bits, 250 markers
 
         self.aruco_dict = cv2.aruco.getPredefinedDictionary(
-            cv2.aruco.DICT_6X6_50)
+            cv2.aruco.DICT_4X4_50)
 
         # Create detector parameters
         self.aruco_params = cv2.aruco.DetectorParameters()
