@@ -1,0 +1,10 @@
+cv2
+pytesseract
+numpy 
+sensor_msgs.msg 
+cv_bridge
+arm_msgs.msg
+rclpy
+rclpy.node 
+pyrealsense2 
+time
