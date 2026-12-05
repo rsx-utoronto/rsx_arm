@@ -12,12 +12,12 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
 
-def read_text(frame, min_conf=60, min_contrast=40):
+def read_text(frame, min_conf=85, min_contrast=40):
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     gray = cv2.resize(gray, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)  
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (45, 45))
 
-    words = []
+    best = None
     for op in (cv2.MORPH_TOPHAT, cv2.MORPH_BLACKHAT):
         strokes = cv2.morphologyEx(gray, op, kernel)
         level, mask = cv2.threshold(strokes, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -26,11 +26,13 @@ def read_text(frame, min_conf=60, min_contrast=40):
         img = cv2.bitwise_not(mask) 
         data = pytesseract.image_to_data(img, config='--psm 11',  
                                          output_type=pytesseract.Output.DICT)
+        max_len = 0
         for i, word in enumerate(data['text']):
             conf = float(data['conf'][i])
-            if word.strip() and conf >= min_conf:
+            if word.strip() and len(word.strip()) > max(2, max_len) and conf >= min_conf:
+                max_len = len(word.strip()) 
                 box = tuple(data[k][i] // 2 for k in ('left', 'top', 'width', 'height'))  
-                words.append((word.strip(), conf, box))
+                best = (word.strip(), conf, box)
 
     def overlaps(a, b):
         ax, ay, aw, ah = a
@@ -39,11 +41,11 @@ def read_text(frame, min_conf=60, min_contrast=40):
         iy = max(0, min(ay + ah, by + bh) - max(ay, by))
         return ix * iy > 0.5 * min(aw * ah, bw_ * bh)
     kept = []
-    for w in sorted(words, key=lambda w: -w[1]):
+    '''for w in sorted(words, key=lambda w: -w[1]):
         if not any(overlaps(w[2], k[2]) for k in kept):
-            kept.append(w)
+            kept.append(w)'''
 
-    return sorted(kept, key=lambda w: (w[2][1] // 20, w[2][0]))
+    return [best] if best else [] #sorted(kept, key=lambda w: (w[2][1] // 20, w[2][0]))
 
 
 class ScreenReader(Node):
@@ -66,7 +68,8 @@ class ScreenReader(Node):
         if time.time() - self.last_run > self.period:
             self.last_run = time.time()
             self.words = read_text(frame)
-            text = ' '.join(w[0] for w in self.words)
+            text = ' '.join(w[0] for w in self.words) or 'NONE'
+            #text = ' '.join(w[0] for w in self.words)
             if text != self.text:
                 self.get_logger().info(f'Screen text: "{text}"')
                 self.text = text
