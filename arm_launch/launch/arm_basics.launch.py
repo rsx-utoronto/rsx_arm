@@ -53,7 +53,7 @@ def generate_launch_description():
     rviz_on = LaunchConfiguration('rviz_on')
     rviz_arg = DeclareLaunchArgument(
         "rviz_on",
-        default_value="true",
+        default_value="false",
         description="Do we want to use rviz stuff",
     )
 
@@ -77,9 +77,7 @@ def generate_launch_description():
         executable='joy_node',
         name='joy_node',
         output='screen',
-        remappings=[
-            ('/joy', '/arm/joy')
-        ],
+        namespace='arm',
         condition=UnlessCondition(use_kb)
     )
 
