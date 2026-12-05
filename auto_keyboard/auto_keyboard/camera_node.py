@@ -34,7 +34,7 @@ class CameraNode(Node):
         # Subscribers
         self.camera_sub = self.create_subscription(
             Image,
-            '/camera/camera/color/image_rect_raw',
+            '/camera/camera/color/image_raw',
             self.image_callback,
             10
         )
@@ -72,9 +72,18 @@ class CameraNode(Node):
         # NOTE: We'll identify corners by position, not by specific IDs
         # Any 4 markers will work - we determine which is which by spatial location
         # Set to True if you want to enforce specific IDs
-        self.require_specific_ids = False
+        self.require_specific_ids = True
         # Only used if require_specific_ids=True
-        self.expected_marker_ids = {0, 1, 2, 3}
+        self.expected_marker_ids = {1, 2, 3, 4}
+        self.marker_ids = {
+            "tl": 1,
+            "bl": 2,
+            "tr": 4,
+            "br": 3
+        }
+
+        self.marker_pixels = {}
+        self.marker_positions = {}
 
         # Visualization flag
         self.visualize = True
@@ -94,7 +103,7 @@ class CameraNode(Node):
         # - cv2.aruco.DICT_6X6_250: 6x6 bits, 250 markers
 
         self.aruco_dict = cv2.aruco.getPredefinedDictionary(
-            cv2.aruco.DICT_6X6_50)
+            cv2.aruco.DICT_4X4_50)
 
         # Create detector parameters
         self.aruco_params = cv2.aruco.DetectorParameters()
@@ -224,86 +233,146 @@ class CameraNode(Node):
             )
             return None
 
-        # Need exactly 4 markers for keyboard corners
-        if len(ids) != 4:
-            self.get_logger().warn(
-                f"Need exactly 4 markers, found {len(ids)}",
-                throttle_duration_sec=2.0
-            )
-            return None
-
-        # Optional: Check if specific IDs are required
-        if self.require_specific_ids:
-            detected_ids = set(ids.flatten())
-            if not self.expected_marker_ids.issubset(detected_ids):
-                missing = self.expected_marker_ids - detected_ids
-                self.get_logger().warn(
-                    f"Missing expected marker IDs: {missing}",
-                    throttle_duration_sec=2.0
-                )
-                return None
-
-        # Calculate center position of each marker
-        marker_centers = []
-        for i in range(len(ids)):
-            marker_id = int(ids[i][0])
-            marker_corners_2d = corners[i][0]  # Shape: (4, 2)
-
-            # Calculate center of the marker
-            center = np.mean(marker_corners_2d, axis=0)
-
-            marker_centers.append({
-                'id': marker_id,
-                'center': center,
-                'x': center[0],
-                'y': center[1]
-            })
-
-        # Identify corners based on spatial position
-        # Camera coordinates: origin at top-left, x increases right, y increases down
-
-        # Top-left: smallest x+y (closest to origin)
-        tl_marker = min(marker_centers, key=lambda m: m['x'] + m['y'])
-
-        # Top-right: smallest y-x (top of image, but rightmost)
-        tr_marker = min(marker_centers, key=lambda m: m['y'] - m['x'])
-
-        # Bottom-right: largest x+y (farthest from origin)
-        br_marker = max(marker_centers, key=lambda m: m['x'] + m['y'])
-
-        # Bottom-left: largest y-x (bottom of image, but leftmost)
-        bl_marker = max(marker_centers, key=lambda m: m['y'] - m['x'])
-
-        # Log the identification
-        self.get_logger().info(
-            f"Identified corners - TL: ID {tl_marker['id']}, "
-            f"TR: ID {tr_marker['id']}, "
-            f"BR: ID {br_marker['id']}, "
-            f"BL: ID {bl_marker['id']}",
-            throttle_duration_sec=10.0
-        )
-
-        # Extract 2D positions
-        keyboard_corners_2d = [
-            tl_marker['center'],
-            tr_marker['center'],
-            br_marker['center'],
-            bl_marker['center']
-        ]
-
-        # Convert 2D image coordinates to 3D positions
-        keyboard_corners_3d = self.get_3d_positions(keyboard_corners_2d)
-
-        if keyboard_corners_3d is None:
-            return None
-
-        # Validate the corner ordering makes sense
-        # if not self.validate_corner_geometry(keyboard_corners_3d):
+        # # Need exactly 4 markers for keyboard corners
+        # if len(ids) != 4:
         #     self.get_logger().warn(
-        #         "Corner geometry validation failed - check marker placement",
-        #         throttle_duration_sec=5.0
+        #         f"Need exactly 4 markers, found {len(ids)}",
+        #         throttle_duration_sec=2.0
         #     )
         #     return None
+
+        # # Optional: Check if specific IDs are required
+        # if self.require_specific_ids:
+        #     detected_ids = set(ids.flatten())
+        #     if not self.expected_marker_ids.issubset(detected_ids):
+        #         missing = self.expected_marker_ids - detected_ids
+        #         self.get_logger().warn(
+        #             f"Missing expected marker IDs: {missing}",
+        #             throttle_duration_sec=2.0
+        #         )
+        #         return None
+
+        # # Calculate center position of each marker
+        # marker_centers = []
+        # for i in range(len(ids)):
+        #     marker_id = int(ids[i][0])
+        #     marker_corners_2d = corners[i][0]  # Shape: (4, 2)
+
+        #     # Calculate center of the marker
+        #     center = np.mean(marker_corners_2d, axis=0)
+
+        #     marker_centers.append({
+        #         'id': marker_id,
+        #         'center': center,
+        #         'x': center[0],
+        #         'y': center[1]
+        #     })
+
+        # # Identify corners based on spatial position
+        # # Camera coordinates: origin at top-left, x increases right, y increases down
+
+        # # Top-left: smallest x+y (closest to origin)
+        # tl_marker = min(marker_centers, key=lambda m: m['x'] + m['y'])
+
+        # # Top-right: smallest y-x (top of image, but rightmost)
+        # tr_marker = min(marker_centers, key=lambda m: m['y'] - m['x'])
+
+        # # Bottom-right: largest x+y (farthest from origin)
+        # br_marker = max(marker_centers, key=lambda m: m['x'] + m['y'])
+
+        # # Bottom-left: largest y-x (bottom of image, but leftmost)
+        # bl_marker = max(marker_centers, key=lambda m: m['y'] - m['x'])
+
+        # # Log the identification
+        # self.get_logger().info(
+        #     f"Identified corners - TL: ID {tl_marker['id']}, "
+        #     f"TR: ID {tr_marker['id']}, "
+        #     f"BR: ID {br_marker['id']}, "
+        #     f"BL: ID {bl_marker['id']}",
+        #     throttle_duration_sec=10.0
+        # )
+
+        # # Extract 2D positions
+        # keyboard_corners_2d = [
+        #     tl_marker['center'],
+        #     tr_marker['center'],
+        #     br_marker['center'],
+        #     bl_marker['center']
+        # ]
+
+        # # Convert 2D image coordinates to 3D positions
+        # keyboard_corners_3d = self.get_3d_positions(keyboard_corners_2d)
+
+        # if keyboard_corners_3d is None:
+        #     return None
+
+        # # Validate the corner ordering makes sense
+        # # if not self.validate_corner_geometry(keyboard_corners_3d):
+        # #     self.get_logger().warn(
+        # #         "Corner geometry validation failed - check marker placement",
+        # #         throttle_duration_sec=5.0
+        # #     
+        # #     return None
+
+        # Clear positions from the previous frame
+        self.marker_pixels = {}
+        self.marker_positions = {}
+
+        # Loop through all detected markers
+        for i, marker_id in enumerate(ids.flatten()):
+
+            marker_id = int(marker_id)
+
+            # Ignore unrelated markers
+            if marker_id not in self.expected_marker_ids:
+                continue
+
+            # Obtain the four corners of this marker
+            marker_corners = corners[i][0]
+
+            # Calculate the 2D center
+            center = np.mean(marker_corners, axis=0)
+
+            # Store the 2D pixel coordinates
+            self.marker_pixels[marker_id] = center
+
+            # Calculate the 3D position
+            position_3d = self.deproject_pixel_to_point(center)
+
+            # Store valid 3D positions
+            if position_3d is not None:
+                self.marker_positions[marker_id] = np.array(
+                    position_3d, dtype=float
+                )
+
+        self.get_logger().info(
+                f"Currently stored IDs: {list(self.marker_positions.keys())}",
+                throttle_duration_sec=2.0)
+
+        # Check that all four markers have valid positions
+        if not self.expected_marker_ids.issubset(
+            self.marker_positions.keys()
+        ):
+            return None
+
+        # Extract positions in the order expected by KeyboardCoords
+        keyboard_corners_3d = [
+            self.marker_positions[1],  # Top-left
+            self.marker_positions[4],  # Top-right
+            self.marker_positions[3],  # Bottom-right
+            self.marker_positions[2]   # Bottom-left
+        ]
+
+        
+
+        self.get_logger().info(
+            f"\nStored marker positions:\n"
+            f"ID 1 (TL): {self.marker_positions[1]}\n"
+            f"ID 2 (BL): {self.marker_positions[2]}\n"
+            f"ID 3 (TR): {self.marker_positions[4]}\n"
+            f"ID 4 (BR): {self.marker_positions[3]}",
+            throttle_duration_sec=2.0
+        )
 
         # Create and populate message
         msg = KeyboardCoords()

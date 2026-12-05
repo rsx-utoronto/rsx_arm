@@ -23,7 +23,7 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 
 from std_msgs.msg import String, Float32MultiArray
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CompressedImage
 
 # Custom message type for target positions of keyboard
 from arm_msgs.msg import TargetPosition, ArmStatuses
@@ -478,7 +478,7 @@ class ArmGUI(Node, QWidget):
         # Camera feed
         self.create_subscription(Image, "/annotated_video", self.on_camera, 10)
         self.create_subscription(
-            Image, '/camera/camera/color/image_raw', self.on_camera, 10)  # Optional raw feed
+            CompressedImage, '/camera/camera/color/image_raw/compressed', self.on_camera, 10)  # Optional raw feed
 
         # Current pose (x, y, z, roll, pitch, yaw)
         self.create_subscription(
@@ -540,11 +540,11 @@ class ArmGUI(Node, QWidget):
             pose_str = f"X:{self.curr_pose[0]:.3f} Y:{self.curr_pose[1]:.3f} Z:{self.curr_pose[2]:.3f}"
             self.pose_indicator.update_status(pose_str)
 
-    def on_camera(self, msg: Image):
+    def on_camera(self, msg: CompressedImage):
         """Handle camera image messages Converts ROS Image to OpenCV format."""
         try:
             # Convert ROS Image message to OpenCV image
-            cv_image = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
+            cv_image = self.bridge.compressed_imgmsg_to_cv2(msg, desired_encoding='bgr8')
             self.last_update_time["camera"] = time.time()
             # Emit signal for thread-safe GUI update
             self.image_signal.emit(cv_image)

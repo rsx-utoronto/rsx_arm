@@ -21,7 +21,7 @@ class ArucoTester(Node):
 
         self.camera_sub = self.create_subscription(
             Image,
-            '/camera/camera/color/image_rect_raw',
+            '/camera/camera/color/image_raw',
             self.image_callback,
             10
         )
@@ -46,7 +46,7 @@ class ArucoTester(Node):
 
         # ArUco detector
         self.aruco_dict = cv2.aruco.getPredefinedDictionary(
-            cv2.aruco.DICT_6X6_50)
+            cv2.aruco.DICT_4X4_50)
         self.aruco_params = cv2.aruco.DetectorParameters()
         self.detector = cv2.aruco.ArucoDetector(
             self.aruco_dict, self.aruco_params)
